@@ -6,12 +6,13 @@ calls are monkeypatched; no live Panteon credentials are required.
 unmodified (fastmcp attaches metadata via `__fastmcp__` rather than wrapping),
 so these are called directly like plain functions/coroutines.
 """
+from types import SimpleNamespace
+
 import requests
 import pytest
 from fastmcp import Client
-from fastmcp.exceptions import ToolError
-from mcp.shared.exceptions import McpError
-from mcp.types import ErrorData
+from fastmcp.client.elicitation import ElicitResult
+from fastmcp.exceptions import McpError, ToolError
 
 import panteon_client as pc
 import server
@@ -35,7 +36,9 @@ class _FakeElicitResult:
 
 
 class FakeContext:
-    """Duck-typed stand-in for fastmcp.Context, recording calls made on it."""
+    """Duck-typed stand-in for fastmcp.Context on a handshake-era connection, recording calls."""
+
+    request_context = SimpleNamespace(protocol_version="2025-11-25")
 
     def __init__(self, elicit_result=None, elicit_exc=None):
         self._elicit_result = elicit_result
@@ -84,7 +87,7 @@ class TestRequestEmptyTaskContext:
     @pytest.mark.anyio
     async def test_mcp_error_is_silently_skipped(self):
         # Client doesn't support elicitation -> expected, no warning logged.
-        ctx = FakeContext(elicit_exc=McpError(ErrorData(code=-32601, message="not supported")))
+        ctx = FakeContext(elicit_exc=McpError(code=-32601, message="not supported"))
         result = await server._request_empty_task_context(ctx, "5461", "Some title")
         assert result is None
         assert ctx.warnings == []
@@ -232,6 +235,84 @@ class TestGetTaskConversationTool:
 
 
 # --------------------------------------------------------------------------- #
+# Through a real in-memory client, on both protocol eras
+# --------------------------------------------------------------------------- #
+class TestThroughClient:
+    TOOLS = {
+        "check_auth", "get_task_conversation", "get_my_priority_tasks",
+        "get_my_planner_changes", "get_my_day", "get_task_statuses",
+    }
+
+    @staticmethod
+    async def _export_empty_task(monkeypatch, tmp_path, mode, answer):
+        """Fetches a task with no content; returns (tool output, log messages above info)."""
+        monkeypatch.setenv("PANTEON_TIMELINE_DIR", str(tmp_path))
+        monkeypatch.setattr(pc, "fetch_task_data", lambda *a, **k: _fake_data(description=""))
+        warnings = []
+
+        async def on_log(message):
+            if message.level != "info":
+                warnings.append(message.data)
+
+        async def on_elicit(message, response_type, params, context):
+            assert "Issue #5461" in message
+            return answer
+
+        async with Client(
+            server.mcp, mode=mode, log_handler=on_log,
+            elicitation_handler=on_elicit if answer else None,
+        ) as client:
+            result = await client.call_tool(
+                "get_task_conversation",
+                {"issue_identifier": "5461", "inline": True},
+            )
+        assert (tmp_path / "timeline" / "5461" / "task.md").exists()
+        return result.content[0].text, warnings
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("mode", ["auto", "legacy"])
+    async def test_lists_and_calls_tools(self, monkeypatch, mode):
+        monkeypatch.setattr(
+            pc, "check_auth", lambda headers, company_id=None: {"status": "valid", "detail": "ok"}
+        )
+        async with Client(server.mcp, mode=mode) as client:
+            assert {t.name for t in await client.list_tools()} == self.TOOLS
+            result = await client.call_tool("check_auth", {})
+        assert "Status: valid" in result.data
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("mode", ["auto", "legacy"])
+    async def test_empty_task_takes_the_users_context(self, monkeypatch, tmp_path, mode):
+        answer = ElicitResult(action="accept", content={"value": " manual context "})
+        output, warnings = await self._export_empty_task(monkeypatch, tmp_path, mode, answer)
+        assert "manual context" in output
+        assert warnings == []
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("mode", ["auto", "legacy"])
+    @pytest.mark.parametrize("answer", [
+        None,  # the client can't elicit
+        ElicitResult(action="decline"),
+        ElicitResult(action="cancel"),
+        ElicitResult(action="accept", content={"value": "   "}),
+    ])
+    async def test_empty_task_is_saved_without_an_answer(self, monkeypatch, tmp_path, mode, answer):
+        output, warnings = await self._export_empty_task(monkeypatch, tmp_path, mode, answer)
+        assert "Issue #5461" in output
+        assert "## User-Provided Context" not in output
+        assert warnings == []
+
+    @pytest.mark.anyio
+    @pytest.mark.parametrize("mode", ["auto", "legacy"])
+    async def test_reads_the_saved_task_resource(self, monkeypatch, tmp_path, mode):
+        monkeypatch.setenv("PANTEON_TIMELINE_DIR", str(tmp_path))
+        pc.save_task_markdown("5461", {"title": "T", "description": "d"}, [], base_dir=str(tmp_path))
+        async with Client(server.mcp, mode=mode) as client:
+            contents = await client.read_resource("timeline://5461/task.md")
+        assert "# Task 5461: T" in contents[0].text
+
+
+# --------------------------------------------------------------------------- #
 # task_markdown_resource
 # --------------------------------------------------------------------------- #
 class TestTaskMarkdownResource:
@@ -359,15 +440,15 @@ class TestToolContract:
         async with Client(server.mcp) as client:
             tools = {t.name: t.annotations for t in await client.list_tools()}
         assert all(a is not None for a in tools.values())
-        read_only = {name for name, a in tools.items() if a.readOnlyHint}
+        read_only = {name for name, a in tools.items() if a.read_only_hint}
         assert read_only == {"check_auth", "get_my_priority_tasks", "get_task_statuses"}
-        assert not any(a.destructiveHint for name, a in tools.items() if name not in read_only)
+        assert not any(a.destructive_hint for name, a in tools.items() if name not in read_only)
 
     @pytest.mark.anyio
     async def test_no_tool_takes_credentials(self):
         async with Client(server.mcp) as client:
             for tool in await client.list_tools():
-                assert not {"bearer_token", "cookie"} & set(tool.inputSchema["properties"]), tool.name
+                assert not {"bearer_token", "cookie"} & set(tool.input_schema["properties"]), tool.name
 
     @pytest.mark.anyio
     async def test_missing_credentials_point_to_check_auth(self, monkeypatch):
@@ -402,5 +483,8 @@ class TestToolContract:
             (tmp_path / folder).mkdir()
         (tmp_path / "out" / "task.md").write_text("outside")
         async with Client(server.mcp) as client:
-            with pytest.raises(McpError, match="must be a number"):
+            with pytest.raises(McpError):
                 await client.read_resource("timeline://..%2Fout/task.md")
+        # FastMCP blocks that address itself; the resource refuses it on its own too.
+        with pytest.raises(ValueError, match="must be a number"):
+            server.task_markdown_resource("../out")

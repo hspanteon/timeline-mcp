@@ -45,7 +45,7 @@ There is no separate lint/format command configured in this repo.
 Three files carry all the logic; keep the same separation when adding to them:
 
 - **`panteon_client.py`** — everything that isn't MCP-specific: URL/issue-ID parsing, the two Panteon API calls, response parsing, image extraction, markdown rendering, and the `fetch_task_data` / `fetch_and_save` orchestration functions. This is the file to add unit tests against — its helpers are pure/deterministic and mock only `requests.get`.
-- **`server.py`** — FastMCP tool/resource registration only. Calls into `panteon_client` for all real work, running the synchronous/blocking client off the event loop via `anyio.to_thread.run_sync`.
+- **`server.py`** — FastMCP 4 (MCP Python SDK 2) tool/resource registration only. Calls into `panteon_client` for all real work, running the synchronous/blocking client off the event loop via `anyio.to_thread.run_sync`.
 - **`fetch_task.py`** — thin CLI wrapper over `panteon_client.fetch_and_save`, kept in sync with the MCP tool by using the same shared orchestration function.
 
 ### Two-step API resolution
@@ -106,7 +106,7 @@ Every call to Timeline (`_api_get`, the project-tasks POST, the dashboard image 
 
 Fetching always writes `<base>/timeline/<issue_id>/task.md`, where `<base>` is `PANTEON_TIMELINE_DIR` if set, else the current working directory (see `task_markdown_path`). The MCP server also exposes whatever was last written for an issue as a resource at `timeline://<issue_id>/task.md` (`server.py`'s `task_markdown_resource`), so a client can re-read a previous fetch without touching the filesystem directly.
 
-When a fetched task has neither description nor comments, the MCP tool asks the user for optional context via `ctx.elicit` (only if the connected client supports elicitation); accepted input is folded into `task_meta["user_context"]` and rendered under its own section. The CLI does not perform elicitation — that behavior lives only in `server.py`.
+When a fetched task has neither description nor comments, the MCP tool asks the user for optional context, only if the connected client supports elicitation, in one of two ways depending on the connection's protocol version: `ctx.elicit` on handshake-era connections (2025-11-25 and older), or, on the sessionless 2026-07-28 protocol where `ctx.elicit` raises, by returning an `InputRequiredResult` that makes the client call the tool again with the answer in `ctx.input_responses` (so the task is fetched twice). Tests run both through `fastmcp.Client` (`mode="legacy"` / `"auto"`); accepted input is folded into `task_meta["user_context"]` and rendered under its own section. The CLI does not perform elicitation — that behavior lives only in `server.py`.
 
 ### Authentication
 

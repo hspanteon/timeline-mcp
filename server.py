@@ -1,11 +1,19 @@
 import os
-from typing import Any, Callable, Literal, Optional
+from typing import Any, Callable, Literal, Optional, Union
 
 import anyio
 import requests
 from fastmcp import Context, FastMCP
-from fastmcp.exceptions import ToolError
-from mcp.shared.exceptions import McpError
+from fastmcp.exceptions import McpError, ToolError
+from mcp.types import (
+    ClientCapabilities,
+    ElicitationCapability,
+    ElicitRequest,
+    ElicitRequestFormParams,
+    FormElicitationCapability,
+    InputRequiredResult,
+)
+from mcp.types.version import MODERN_PROTOCOL_VERSIONS
 
 import panteon_client
 
@@ -44,22 +52,57 @@ WRITES_LOCAL_FILES = {
 
 AUTH_HINT = "Call check_auth to see what is wrong; retrying won't help until the credentials are fixed."
 
+# Key of the empty-task question in InputRequiredResult.input_requests.
+EMPTY_TASK_CONTEXT = "empty_task_context"
+
+
+def _ask_empty_task_context(ctx: Context, message: str) -> Union[str, InputRequiredResult, None]:
+    """
+    The sessionless protocol's version of ctx.elicit: the first round returns the
+    question as the tool's result, and the client calls the tool again with the
+    answer. Returns None when the client can't ask, or the user didn't answer.
+    """
+    if ctx.input_responses is not None:
+        answer = ctx.input_responses.get(EMPTY_TASK_CONTEXT)
+        if getattr(answer, "action", None) != "accept":
+            return None
+        value = (answer.content or {}).get("value")
+        return (value.strip() or None) if isinstance(value, str) else None
+
+    can_ask = ClientCapabilities(elicitation=ElicitationCapability(form=FormElicitationCapability()))
+    if not ctx.session.check_client_capability(can_ask):
+        return None
+    params = ElicitRequestFormParams(
+        message=message,
+        requested_schema={
+            "type": "object",
+            "properties": {"value": {"type": "string", "title": "Context"}},
+            "required": ["value"],
+        },
+    )
+    return InputRequiredResult(input_requests={EMPTY_TASK_CONTEXT: ElicitRequest(params=params)})
+
 
 async def _request_empty_task_context(
     ctx: Context,
     issue_id: str,
     title: str,
-) -> Optional[str]:
-    """Ask the user for context when Panteon has no description or comments."""
+) -> Union[str, InputRequiredResult, None]:
+    """
+    Ask the user for context when Panteon has no description or comments. An
+    InputRequiredResult is the question itself: the tool must return it as is.
+    """
+    message = (
+        f"Issue #{issue_id} ({title or 'no title'}) has no description "
+        "or comments in Panteon. Provide any context that should be "
+        "included in the exported task markdown?"
+    )
+    # Connections on the sessionless protocol can't be asked mid-call.
+    if ctx.request_context.protocol_version in MODERN_PROTOCOL_VERSIONS:
+        return _ask_empty_task_context(ctx, message)
+
     try:
-        result = await ctx.elicit(
-            (
-                f"Issue #{issue_id} ({title or 'no title'}) has no description "
-                "or comments in Panteon. Provide any context that should be "
-                "included in the exported task markdown?"
-            ),
-            response_type=str,
-        )
+        result = await ctx.elicit(message, response_type=str)
     except McpError:
         # Client doesn't support elicitation (or the request otherwise failed at
         # the protocol level) — this is an expected, silent skip.
@@ -144,7 +187,7 @@ async def get_task_conversation(
     issue_identifier: str,
     ctx: Context,
     inline: bool = False,
-) -> str:
+) -> Union[str, InputRequiredResult]:
     """
     Fetches a Panteon Timeline task in full — its description body and the entire
     comment conversation — including every embedded image.
@@ -206,6 +249,8 @@ async def get_task_conversation(
         user_context = await _request_empty_task_context(
             ctx, issue_id, task_meta.get("title", "")
         )
+        if isinstance(user_context, InputRequiredResult):
+            return user_context
         if user_context:
             task_meta["user_context"] = user_context
 

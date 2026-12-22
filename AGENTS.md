@@ -17,7 +17,7 @@ Unit tests live in `tests/`, one `test_<module>.py` per module. Add tests there 
 
 ## Build, Test, and Development Commands
 
-- `pip install -r requirements.txt` installs FastMCP, Requests, and dotenv support.
+- `pip install -r requirements.txt` installs FastMCP 4, Requests, dotenv and websockets support.
 - `pip install -r requirements-dev.txt` additionally installs pytest for the test suite.
 - `python3 server.py` runs the MCP server over stdio for local MCP client integration.
 - `python3 fetch_task.py <url-or-id>` fetches a single task from the shell (add `--print` to echo the markdown).
