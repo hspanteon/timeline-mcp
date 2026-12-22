@@ -80,6 +80,8 @@ This skill does bookkeeping and routing, not implementation technique. Hand the 
 
 Small, self-contained changes that no specialist covers can be made directly. Do not restate a specialist's checklist here — invoke it.
 
+`tenant-context-guard`, `upgrade-verification`, `verify-in-app` and `ship-task` start only when the user types them, so the Skill tool refuses them. When the step needs one, name the command (such as `/ship-task`) and let the user run it, unless the prompt told you to read the skills by path.
+
 ### 3. Log it
 
 Append one row per meaningful unit of work to the `## Work Log` table, continuing the existing numbering. Never renumber existing rows: `timeline-release` scopes each release note by entry number, so renumbering silently corrupts every past release note's range.

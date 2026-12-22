@@ -1,6 +1,6 @@
 ---
 name: upgrade-implementation
-description: Implement Duell Admin module upgrades, UI upgrades, and upgrade-bug fixes while preserving legacy parity. Reports what changed so `timeline-progress` can log it. Replaces upgrade-module, upgrade-bug, and upgrade-module-ui. Use when Claude is asked for /upgrade-bug, upgrade module, migrate module, modernize a feature, complete a whole module, apply upgraded UI, match current listing UX, restore lost upgrade behavior, or fix Angular-to-jQuery/Symfony upgrade regressions.
+description: Implement Duell Admin module upgrades, UI upgrades, and upgrade-bug fixes while preserving legacy parity. Reports what changed so `timeline-progress` can log it. Use when Claude is asked for /upgrade-bug, upgrade module, migrate module, modernize a feature, complete a whole module, apply upgraded UI, match current listing UX, restore lost upgrade behavior, or fix Angular-to-jQuery/Symfony upgrade regressions.
 argument-hint: <task-id | bug-id | module-name>
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: codebase-analysis
-description: Explore, debug, or assess refactor impact across the Duell Admin monorepo using its real structure (backoffice/api/cron/shared, dual entity managers, legacy duell-pos reference). Use when Claude is asked to explore or map the codebase, trace a bug through the stack, find all callers/usages before a refactor, or gather blast-radius context for a review. Replaces explore-codebase, debug-issue, refactor-safely, and review-changes.
+description: Explore, debug, or assess refactor impact across the Duell Admin monorepo using its real structure (backoffice/api/cron/shared, dual entity managers, legacy duell-pos reference). Use when Claude is asked to explore or map the codebase, trace a bug through the stack, find all callers/usages before a refactor, or gather blast-radius context for a review.
 argument-hint: <feature | symbol | route | file>
 context: fork
 agent: readonly-auditor
@@ -16,7 +16,7 @@ disable-model-invocation: true
 
 followed by a blank line. If you use more than one skill in a reply, add one such line per skill, in the order you used them. Never write this line for a skill you did not actually load.
 
-Explore, debug, plan refactors, and gather review context in this monorepo using standard tools (Grep/Glob/Read, the Explore agent, git). The `code-review-graph` MCP server that earlier versions of this skill relied on is **no longer configured** — do not call `semantic_search_nodes`, `query_graph`, `get_minimal_context`, or any other graph tool.
+Explore, debug, plan refactors, and gather review context in this monorepo using code search, file reads, the Explore agent and git.
 
 ## Map of the monorepo
 

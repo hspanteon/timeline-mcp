@@ -230,12 +230,12 @@ One report per file. Include only the passes that actually ran; an empty result 
 
 ## Important rules
 
-1. **NEVER change behavior.** Every pass here is cleanup, design-correctness, or warning-silencing — none of them is a bug fix or a refactor of what the code *does*. If the only way to silence a warning is to change behavior, it's **Flag**, not Safe.
-2. **NEVER remove a public method**, even if it looks unused — it may be called externally.
-3. **NEVER modify route attributes** — names, paths, and methods stay identical.
-4. **NEVER change a constructor signature or DI wiring** — even inside the Safe tier, this disqualifies a fix from being Safe.
-5. **NEVER rename anything with an external reference** — response keys, Twig variables, DI service IDs, DOM hooks.
-6. **NEVER auto-apply a Flag-tier item**, even when the fix seems obvious.
+1. **Never change behavior.** Every pass here is cleanup, design-correctness, or warning-silencing — none of them is a bug fix or a refactor of what the code *does*. If the only way to silence a warning is to change behavior, it's **Flag**, not Safe.
+2. **Never remove a public method**, even if it looks unused — it may be called externally.
+3. **Never modify route attributes** — names, paths, and methods stay identical.
+4. **Never change a constructor signature or DI wiring** — even inside the Safe tier, this disqualifies a fix from being Safe.
+5. **Never rename anything with an external reference** — response keys, Twig variables, DI service IDs, DOM hooks.
+6. **Never auto-apply a Flag-tier item**, even when the fix seems obvious.
 7. **When in doubt, keep it / Flag it.** False positives are safer than false negatives.
 8. **Respect legacy syntax.** Legacy Symfony 2.8 / PHP 5.6 files must not receive modern-only syntax; do not convert AngularJS to jQuery unless explicitly requested.
 9. **One file at a time**, one concern per pass.

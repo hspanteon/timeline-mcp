@@ -8,8 +8,8 @@ An MCP (Model Context Protocol) server built with FastMCP that enables AI assist
 
 - **Extract Issue ID**: Automatically parses URL formats like `https://timeline.panteon.no/tasks#/list/15033/edit/5461` or accepts direct issue IDs (`5461`).
 - **Two-Step API Resolution**: Mirrors the browser extension logic by resolving the external issue ID (`5461`) to Panteon's internal `task_id` via API 1, and then fetching the complete conversation timeline via API 2.
-- **AI-Optimized Formatting**: Provides structured XML/Markdown context (`<task_title>`, `<task_description>`, `<conversation_history>`) ready for AI analysis, summarization, and reply drafting.
-- **Flexible Authentication**: Supports JWT Bearer tokens or Cookie headers via `.env` file configuration or per-tool-call parameters.
+- **AI-Optimized Formatting**: Writes each task to one markdown file with a fixed section order, and keeps the original description and comments in code blocks so they can't be mistaken for the document's own structure.
+- **Flexible Authentication**: Supports JWT Bearer tokens or Cookie headers from the environment or a `.env` file. The tools take no credentials as arguments, so a token never ends up in a conversation.
 
 ---
 
@@ -89,7 +89,7 @@ After saving the config, restart Codex and run `/mcp` in the Codex TUI to confir
 
 ## 🔌 Install as a Claude Code plugin
 
-This repo is also a Claude Code plugin (`panteon-timeline`) that bundles the MCP server with two skills:
+This repo is also a Claude Code plugin (`panteon-timeline`) that bundles the MCP server with the skills in `skills/`. The ones for everyday Timeline use:
 
 - `task-spec` turns a fetched task into a repo-aware `spec.md`.
 - `my-day` gives a morning brief from your planner: overdue and soon-due tasks, the latest conversation on your top 3, and where to start.
@@ -164,7 +164,6 @@ Fetches a task **in full** — its description body **and** the entire comment c
 including **every image** embedded anywhere, and **writes it to a markdown file**.
 - **Arguments**:
   - `issue_identifier` (str) — e.g. `"https://timeline.panteon.no/tasks#/list/15033/edit/5461"` or `"5461"`. Must be a bare numeric ID or a URL containing `/edit/<id>`.
-  - `bearer_token` / `cookie` (str, optional) — override the `.env` credentials per call.
   - `inline` (bool, default `false`) — when `true`, the full task markdown is appended to the return value in addition to being saved. Use this for clients that can't read the local filesystem path.
 - **Side effect**: writes `timeline/<issue_id>/task.md` (title, metadata, description, comments). The saved file is also exposed as an MCP **resource** at `timeline://<issue_id>/task.md`, so clients can read the full content through MCP after a fetch.
 - **Empty tasks**: when both description and comments are empty, the tool asks for optional user-provided context if the MCP client supports elicitation. Accepted input is saved under `## User-Provided Context`; unsupported clients keep the normal placeholder output.
@@ -189,18 +188,17 @@ Deadlines are flagged `(overdue)`, `(due today)` or `(due in Nd)` (within 7 days
 - **Arguments**:
   - `period` (`now` | `next` | `commingup`, default `now`) — planner column. `commingup` is the API's own spelling ("coming up") and must be used exactly. Other values (including `comingup`) are rejected, because the API silently returns every task for an unknown period.
   - `user_id` (int, optional) — whose planner to show. Defaults to `PANTEON_USER_ID`, then the `sub` claim of the bearer JWT. Cookie-only auth must set `PANTEON_USER_ID`.
-  - `bearer_token` / `cookie` (str, optional) — override the `.env` credentials per call.
 - **Returns** the markdown directly; nothing is written to disk. Pass any issue number to `get_task_conversation` for the full task.
 
 ### `get_my_planner_changes`
 Reports what changed in your planner since the last saved day: **new** tasks, tasks that **left the planner**, tasks **moved** between now/next/commingup, and **changed** deadlines, stages or statuses. Priority-order shuffles are not reported.
 - Fetches all three periods and records a snapshot of your tasks in the SQLite file `database/timeline_task.db` (same base directory as `task.md`; a row is only added when something changed since the latest one). The diff is always against the latest snapshot from an **earlier** day, so running it twice a day gives the same answer.
 - The first run has nothing to compare with; it only saves the snapshot.
-- **Arguments**: `user_id`, `bearer_token`, `cookie` as for `get_my_priority_tasks`; `save` (bool, default `true`) — `false` compares without writing anything.
+- **Arguments**: `user_id` as for `get_my_priority_tasks`; `save` (bool, default `true`) — `false` compares without writing anything.
 
 ### `get_task_statuses`
 Workflow status of several tasks at once: title, stage (e.g. `QA in progress`, `Going live pending`), QA and Live stage progress, and a **release state** — `live`, `qa approved`, `in qa`, `qa blocked` or `before qa`. A task counts as QA-approved once its QA stage is done; `task_status` is `open` for every live task, so the stage is the real signal.
-- **Arguments**: `issue_identifiers` (list of IDs or `/edit/<id>` URLs; duplicates dropped, unknown or invalid ones reported per row), `bearer_token` / `cookie`.
+- **Arguments**: `issue_identifiers` (list of IDs or `/edit/<id>` URLs; duplicates dropped, unknown or invalid ones reported per row).
 - One light request per task (no conversation fetch); nothing is written to disk. Used by the `release-pr-check` skill.
 
 ### `get_my_day`
