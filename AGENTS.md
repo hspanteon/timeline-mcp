@@ -15,7 +15,7 @@ Unit tests live in `tests/` (`test_panteon_client.py`). Add tests there when int
 
 ## Build, Test, and Development Commands
 
-- `pip install -r requirements.txt` installs FastMCP, Requests, and dotenv support.
+- `pip install -r requirements.txt` installs FastMCP 4, Requests, dotenv and websockets support.
 - `pip install -r requirements-dev.txt` additionally installs pytest for the test suite.
 - `python3 server.py` runs the MCP server over stdio for local MCP client integration.
 - `python3 fetch_task.py <url-or-id>` fetches a single task from the shell (add `--print` to echo the markdown).
