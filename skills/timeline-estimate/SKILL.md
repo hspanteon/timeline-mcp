@@ -22,7 +22,7 @@ This skill is **work-type-agnostic**. The method is the same for every task; onl
 - A description of the work (feature / bug / refactor / integration / chore).
 - Optionally: a Figma link, ticket number, target fields/columns/endpoints, repro steps.
 
-## Precondition — confirm the target before doing anything (HARD GATE)
+## Precondition — confirm the target before doing anything
 Do **not** start an estimate until the user has named the work to estimate.
 
 - If the skill is invoked with **no task** (no arguments, no described work item), **STOP and ask** what to estimate. Do not begin inventorying code.
@@ -60,7 +60,7 @@ Pick the 1–3 types that apply and only inventory those layers below. Note whic
 List the concrete deliverables for yourself, scoped to the work type — this is the raw material for step 5's points, never printed as a checklist. Examples of what belongs depending on type: routes + `methods:`, columns/fields, filters, validation rules, permissions/guards, actions (export/download/print), pagination/sort, request/response shape, scheduling, error/retry behavior, migration + tenant scope, edge cases. List the explicit unknowns (design fidelity, query changes, external API behavior) — these become risk buffers.
 
 ### 2. Inventory the NEW project (duell-admin) — what already exists
-Use Grep/Glob/Read directly; for broad sweeps across unknown naming, delegate to the Explore agent.
+Search and read the code directly; for broad sweeps across unknown naming, delegate to the Explore agent.
 - Grep for the relevant controller, command, service, repo, and route names.
 - For bugs and refactors, grep all callers/usages of the touched symbols to gauge blast radius.
 - Check whatever layers the work type needs:
@@ -79,8 +79,8 @@ Only when the work has a legacy counterpart (most migrations and feature ports d
 - For UI work: legacy AngularJS controller (`Resources/public/js/controller/*.controller.js`) and view (`Resources/views/`) — **measure line counts** (`wc -l`) as a porting-effort proxy.
 Note: legacy is the source of truth for business logic and payload shapes. If there is no legacy counterpart, say so explicitly and estimate as net-new.
 
-### 4. Find the house-style reference (CRITICAL — "same style as others")
-The estimate MUST account for matching existing conventions, not minimal code. Find the closest **already-migrated analog of the same work type** and measure its real size:
+### 4. Find the house-style reference ("same style as others")
+The estimate accounts for matching existing conventions, not minimal code. Find the closest **already-migrated analog of the same work type** and measure its real size:
 - **Listing page** → an analog list page (e.g. Invoice): `wc -l assets/js/<analog>.js templates/<Analog>/*.twig`.
 - **Form/CRUD** → an analog edit page; note validation + submit patterns.
 - **API endpoint** → an analog `api/` controller; note serialization + auth conventions.

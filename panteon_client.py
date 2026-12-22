@@ -182,8 +182,8 @@ def build_api_headers(
 
     if not token and not cookie_str:
         raise PermissionError(
-            "Authentication credentials missing! Please supply `bearer_token` or `cookie` argument, "
-            "or set `PANTEON_BEARER_TOKEN` or `PANTEON_COOKIE` in your `.env` file."
+            "Authentication credentials missing! Set `PANTEON_BEARER_TOKEN` or `PANTEON_COOKIE` "
+            "in the environment or in the `.env` file next to the server."
         )
 
     return headers

@@ -8,6 +8,7 @@ so these are called directly like plain functions/coroutines.
 """
 import requests
 import pytest
+from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from mcp.shared.exceptions import McpError
 from mcp.types import ErrorData
@@ -19,6 +20,12 @@ import server
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def credentials(monkeypatch):
+    monkeypatch.setenv("PANTEON_BEARER_TOKEN", "tok")
+    monkeypatch.delenv("PANTEON_COOKIE", raising=False)
 
 
 class _FakeElicitResult:
@@ -107,7 +114,7 @@ class TestCheckAuthTool:
         monkeypatch.setattr(
             pc, "check_auth", lambda headers, company_id=None: {"status": "valid", "detail": "ok"}
         )
-        result = await server.check_auth(bearer_token="abc")
+        result = await server.check_auth()
         assert "Status: valid" in result
         assert "ok" in result
 
@@ -131,7 +138,7 @@ class TestGetTaskConversationTool:
         monkeypatch.setattr(pc, "fetch_task_data", lambda *a, **k: _fake_data())
         ctx = FakeContext()
 
-        result = await server.get_task_conversation("5461", ctx, bearer_token="tok")
+        result = await server.get_task_conversation("5461", ctx)
 
         assert "Issue #5461 — Label print" in result
         assert "Status:     open" in result
@@ -145,7 +152,7 @@ class TestGetTaskConversationTool:
         ctx = FakeContext()
 
         result = await server.get_task_conversation(
-            "5461", ctx, bearer_token="tok", inline=True
+            "5461", ctx, inline=True
         )
 
         assert "# Task 5461: Label print" in result
@@ -158,7 +165,7 @@ class TestGetTaskConversationTool:
         )
         ctx = FakeContext(elicit_result=_FakeElicitResult("accept", "manual context"))
 
-        await server.get_task_conversation("5461", ctx, bearer_token="tok", inline=True)
+        await server.get_task_conversation("5461", ctx, inline=True)
 
         assert ctx._elicit_result is not None  # sanity: elicit path was reachable
 
@@ -174,7 +181,7 @@ class TestGetTaskConversationTool:
                 called["elicit"] = True
                 raise AssertionError("elicit should not be called when description is present")
 
-        await server.get_task_conversation("5461", NoElicitContext(), bearer_token="tok")
+        await server.get_task_conversation("5461", NoElicitContext())
         assert called["elicit"] is False
 
     @pytest.mark.anyio
@@ -190,7 +197,7 @@ class TestGetTaskConversationTool:
         ctx = FakeContext()
 
         with pytest.raises(ToolError) as exc_info:
-            await server.get_task_conversation("nope", ctx, bearer_token="tok")
+            await server.get_task_conversation("nope", ctx)
         assert "not found" in str(exc_info.value).lower()
 
     @pytest.mark.anyio
@@ -206,7 +213,7 @@ class TestGetTaskConversationTool:
         ctx = FakeContext()
 
         with pytest.raises(ToolError) as exc_info:
-            await server.get_task_conversation("5461", ctx, bearer_token="tok")
+            await server.get_task_conversation("5461", ctx)
         assert "500" in str(exc_info.value)
 
     @pytest.mark.anyio
@@ -220,7 +227,7 @@ class TestGetTaskConversationTool:
         ctx = FakeContext()
 
         with pytest.raises(ToolError) as exc_info:
-            await server.get_task_conversation("5461", ctx, bearer_token="tok")
+            await server.get_task_conversation("5461", ctx)
         assert "Could not reach Panteon" in str(exc_info.value)
 
 
@@ -255,7 +262,7 @@ class TestGetMyPriorityTasksTool:
             pc, "get_priority_tasks",
             lambda headers, period="now": [{"user_id": 7, "data": [{"issue_number": 5, "code": "1", "title": "T"}]}],
         )
-        result = await server.get_my_priority_tasks(user_id=7, bearer_token="tok")
+        result = await server.get_my_priority_tasks(user_id=7)
         assert "# My Priority Tasks" in result
         assert "#5" in result
 
@@ -263,7 +270,7 @@ class TestGetMyPriorityTasksTool:
     async def test_unknown_user_becomes_tool_error(self, monkeypatch):
         monkeypatch.setattr(pc, "get_priority_tasks", lambda headers, period="now": [])
         with pytest.raises(ToolError) as exc_info:
-            await server.get_my_priority_tasks(user_id=7, bearer_token="tok")
+            await server.get_my_priority_tasks(user_id=7)
         assert "not found" in str(exc_info.value)
 
     @pytest.mark.anyio
@@ -275,7 +282,7 @@ class TestGetMyPriorityTasksTool:
             return [{"user_id": 7, "data": []}]
 
         monkeypatch.setattr(pc, "get_priority_tasks", fake)
-        result = await server.get_my_priority_tasks(period="next", user_id=7, bearer_token="tok")
+        result = await server.get_my_priority_tasks(period="next", user_id=7)
         assert seen["period"] == "next"
         assert "— Next" in result
 
@@ -288,7 +295,7 @@ class TestGetMyPlannerChangesTool:
             pc, "get_priority_tasks",
             lambda headers, period="now": [{"user_id": 7, "data": [{"issue_number": 5, "code": "1"}]}],
         )
-        result = await server.get_my_planner_changes(user_id=7, bearer_token="tok")
+        result = await server.get_my_planner_changes(user_id=7)
         assert "# My Planner Changes" in result
         assert "No earlier snapshot" in result
         assert (tmp_path / "database" / "timeline_task.db").exists()
@@ -298,7 +305,7 @@ class TestGetMyPlannerChangesTool:
         monkeypatch.setenv("PANTEON_TIMELINE_DIR", str(tmp_path))
         monkeypatch.setattr(pc, "get_priority_tasks", lambda headers, period="now": [])
         with pytest.raises(ToolError) as exc_info:
-            await server.get_my_planner_changes(user_id=7, bearer_token="tok")
+            await server.get_my_planner_changes(user_id=7)
         assert "not found" in str(exc_info.value)
 
 
@@ -310,7 +317,7 @@ class TestGetMyDayTool:
             pc, "get_priority_tasks",
             lambda headers, period="now": [{"user_id": 7, "data": [{"issue_number": 5, "code": "1"}]}],
         )
-        result = await server.get_my_day(user_id=7, bearer_token="tok", save=False)
+        result = await server.get_my_day(user_id=7, save=False)
         assert result.startswith("# My Day")
         assert "## Changes" in result
 
@@ -323,7 +330,7 @@ class TestGetMyDayTool:
 
         monkeypatch.setattr(pc, "get_priority_tasks", boom)
         with pytest.raises(ToolError) as exc_info:
-            await server.get_my_day(user_id=7, bearer_token="tok", save=False)
+            await server.get_my_day(user_id=7, save=False)
         assert "HTTP 500" in str(exc_info.value)
 
 
@@ -334,10 +341,66 @@ class TestGetTaskStatusesTool:
             pc, "get_task_by_issue",
             lambda issue_id, headers, company_id=None: {"data": {"title": "T", "stage_qa": 4, "stage_liv": 0}},
         )
-        result = await server.get_task_statuses(["5"], bearer_token="tok")
+        result = await server.get_task_statuses(["5"])
         assert "| #5 | T |" in result and "qa approved" in result
 
     @pytest.mark.anyio
     async def test_empty_list_is_tool_error(self):
         with pytest.raises(ToolError):
-            await server.get_task_statuses([], bearer_token="tok")
+            await server.get_task_statuses([])
+
+
+# --------------------------------------------------------------------------- #
+# Tool contract: what a client sees
+# --------------------------------------------------------------------------- #
+class TestToolContract:
+    @pytest.mark.anyio
+    async def test_annotations_match_what_each_tool_does(self):
+        async with Client(server.mcp) as client:
+            tools = {t.name: t.annotations for t in await client.list_tools()}
+        assert all(a is not None for a in tools.values())
+        read_only = {name for name, a in tools.items() if a.readOnlyHint}
+        assert read_only == {"check_auth", "get_my_priority_tasks", "get_task_statuses"}
+        assert not any(a.destructiveHint for name, a in tools.items() if name not in read_only)
+
+    @pytest.mark.anyio
+    async def test_no_tool_takes_credentials(self):
+        async with Client(server.mcp) as client:
+            for tool in await client.list_tools():
+                assert not {"bearer_token", "cookie"} & set(tool.inputSchema["properties"]), tool.name
+
+    @pytest.mark.anyio
+    async def test_missing_credentials_point_to_check_auth(self, monkeypatch):
+        monkeypatch.delenv("PANTEON_BEARER_TOKEN", raising=False)
+        monkeypatch.delenv("PANTEON_COOKIE", raising=False)
+        with pytest.raises(ToolError, match="credentials missing.*check_auth"):
+            await server.get_my_priority_tasks(user_id=7)
+
+    @pytest.mark.anyio
+    async def test_rejected_credentials_point_to_check_auth(self, monkeypatch):
+        def rejected(headers, period="now"):
+            raise PermissionError("Rejected (HTTP 401).")
+
+        monkeypatch.setattr(pc, "get_priority_tasks", rejected)
+        with pytest.raises(ToolError, match="HTTP 401.*check_auth"):
+            await server.get_my_priority_tasks(user_id=7)
+
+    @pytest.mark.anyio
+    async def test_unwritable_file_is_not_reported_as_an_auth_problem(self):
+        def unwritable():
+            raise PermissionError(13, "Permission denied", "/x/timeline_task.db")
+
+        with pytest.raises(ToolError) as exc_info:
+            await server._run_client(unwritable)
+        assert "Permission denied" in str(exc_info.value)
+        assert "check_auth" not in str(exc_info.value)
+
+    @pytest.mark.anyio
+    async def test_resource_stays_inside_the_timeline_folder(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("PANTEON_TIMELINE_DIR", str(tmp_path))
+        for folder in ("timeline", "out"):
+            (tmp_path / folder).mkdir()
+        (tmp_path / "out" / "task.md").write_text("outside")
+        async with Client(server.mcp) as client:
+            with pytest.raises(McpError, match="must be a number"):
+                await client.read_resource("timeline://..%2Fout/task.md")

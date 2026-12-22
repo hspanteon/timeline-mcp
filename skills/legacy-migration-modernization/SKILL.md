@@ -1,6 +1,6 @@
 ---
 name: legacy-migration-modernization
-description: Migrate legacy duell-pos features into Duell Admin while preserving legacy parity and modernizing safely. Replaces legacy-parity-compare, migrate-angular-to-jquery, modernize-controller, modernize-repository, and symfony8-php85-upgrade-check. Use when Claude is asked to migrate old legacy code, compare old and new behavior, port AngularJS to jQuery/CommonTable, modernize Symfony controllers or Doctrine repositories, clean legacy aliases/annotations, add safe PHP 8.5 typing, or run Symfony 8/PHP 8.5 upgrade checks without breaking behavior.
+description: Migrate legacy duell-pos features into Duell Admin while preserving legacy parity and modernizing safely. Use when Claude is asked to migrate old legacy code, compare old and new behavior, port AngularJS to jQuery/CommonTable, modernize Symfony controllers or Doctrine repositories, clean legacy aliases/annotations, add safe PHP 8.5 typing, or run Symfony 8/PHP 8.5 upgrade checks without breaking behavior.
 argument-hint: <module-name | controller-path | task-id>
 ---
 

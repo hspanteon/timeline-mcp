@@ -63,7 +63,6 @@ Apply every **Safe**-tier fix. For each:
 - Preserve exact runtime behavior, execution order, and anything referenced outside the file (global names, event names, selectors, exported functions).
 - Do not touch **Flag**-tier items — leave the code as-is and carry them into the report.
 - Do not introduce ESLint, Prettier, or any build/lint tooling as part of this fix — this standard is enforced by reading and editing, not by a linter.
-- After editing, re-read the changed lines to confirm the fix is correct and nothing else shifted.
 
 **Validate:**
 - `node --check <file>` for plain JS (skip for browser-only/asset syntax Node can't parse — e.g. bare `import`/webpack-specific syntax outside a module context — and say so instead of forcing it).
@@ -108,9 +107,9 @@ If validation fails, fix the regression before proceeding to Step 3 — do not r
 ## Important Rules
 
 1. **No tooling** — never introduce ESLint, Prettier, or any npm lint/build dependency as part of this skill. This is a PHP/Symfony project; the standard is a written house style applied by hand, the same way every time, by whoever is editing.
-2. **NEVER change runtime behavior** — this is a style-correctness pass, not a refactor or bug fix.
-3. **NEVER change event-binding strategy, global names, section order, or anything referenced outside the file** — even inside the "Safe" tier, these disqualify a fix from being Safe.
-4. **NEVER auto-apply a Flag-tier item** — report it, don't apply it, even if the fix seems obvious.
+2. **Never change runtime behavior** — this is a style-correctness pass, not a refactor or bug fix.
+3. **Never change event-binding strategy, global names, section order, or anything referenced outside the file** — even inside the "Safe" tier, these disqualify a fix from being Safe.
+4. **Never auto-apply a Flag-tier item** — report it, don't apply it, even if the fix seems obvious.
 5. **One file at a time** — if given multiple files, finish each before starting the next; if the file is AngularJS or not JS, say the skill does not apply.
 6. **Large files are normal, not a defect** — don't flag file length itself or suggest splitting a file into modules; this codebase's page scripts are meant to be one file per page.
 7. **When in doubt, Flag instead of Safe** — a missed report line is recoverable; a broken event handler or reordered 1,000-line file in production is not.

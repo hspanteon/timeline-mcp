@@ -1,6 +1,6 @@
 ---
 name: timeline-intake
-description: Register a new Duell Admin timeline task and produce its initial analysis. Creates timeline/{task-id}/task.md, analysis.md, and progress.md from the timeline MCP or the user's description, with impact analysis, DB change analysis, legacy references, and a first-pass time estimate. Use when Claude is asked to start/register/create a new task, run intake, analyze a ticket before work begins, or set up a timeline folder. Fires once per task — for logging work or reporting status afterwards use `timeline-progress`.
+description: Register a new Duell Admin timeline task and produce its initial analysis. Creates timeline/{task-id}/task.md, analysis.md, and progress.md from the timeline MCP or the user's description, with impact analysis, DB change analysis, and legacy references. It does not estimate hours; `timeline-estimate` does. Use when Claude is asked to start/register/create a new task, run intake, analyze a ticket before work begins, or set up a timeline folder. Fires once per task — for logging work or reporting status afterwards use `timeline-progress`.
 argument-hint: <task-id>
 ---
 
@@ -220,13 +220,10 @@ IMPACT ANALYSIS
 DB CHANGE ANALYSIS
 {summary from analysis.md}
 
-TIME ESTIMATE
-{summary from analysis.md}
-
 OPEN QUESTIONS
 {from task.md}
 
-NEXT: timeline-progress {task-id}
+NEXT: timeline-progress {task-id}   (hours: timeline-estimate {task-id})
 ```
 
 ## Constraints

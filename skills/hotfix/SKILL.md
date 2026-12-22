@@ -68,8 +68,6 @@ Rules:
 - **If root cause is in caller**: fix the caller, not the callee — document why
 - **If fix requires >2 files**: fix all of them; do not leave a half-fix
 
-After editing, re-read the changed lines to confirm the edit is correct.
-
 ## Step 4 — Verify no similar issues remain
 
 After fixing the reported line, grep the same file for the same antipattern. If found:
